@@ -31,12 +31,18 @@
 
   function copyText(text, btn, defaultLabel) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        btn.textContent = 'Copied \u2713';
-        setTimeout(function () {
-          btn.textContent = defaultLabel;
-        }, 2000);
-      });
+      navigator.clipboard
+        .writeText(text)
+        .then(function () {
+          btn.textContent = 'Copied \u2713';
+          clearTimeout(btn._copyTimer);
+          btn._copyTimer = setTimeout(function () {
+            btn.textContent = defaultLabel;
+          }, 2000);
+        })
+        .catch(function () {
+          window.prompt('Copy to clipboard:', text);
+        });
     } else {
       window.prompt('Copy to clipboard:', text);
     }
@@ -58,40 +64,61 @@
   var mobileBtn = document.getElementById('mobile-menu-btn');
   var mobileMenu = document.getElementById('mobile-menu');
 
-  if (dropdownWrapper && dropdownBtn && dropdownMenu && chevron) {
-    var setDropdown = function (open) {
-      dropdownMenu.classList.toggle('hidden', !open);
-      dropdownBtn.setAttribute('aria-expanded', String(open));
-      chevron.classList.toggle('rotate-180', open);
-    };
+  function setDropdown(open, restoreFocus) {
+    if (!dropdownMenu || !dropdownBtn || !chevron) return;
+    dropdownMenu.classList.toggle('hidden', !open);
+    dropdownBtn.setAttribute('aria-expanded', String(open));
+    chevron.classList.toggle('rotate-180', open);
+    if (!open && restoreFocus) {
+      dropdownBtn.focus();
+    }
+  }
 
+  function setMobileMenu(open, restoreFocus) {
+    if (!mobileMenu || !mobileBtn) return;
+    mobileMenu.classList.toggle('hidden', !open);
+    mobileBtn.setAttribute('aria-expanded', String(open));
+    if (!open && restoreFocus) {
+      mobileBtn.focus();
+    }
+  }
+
+  if (dropdownWrapper && dropdownBtn && dropdownMenu && chevron) {
     dropdownBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      setDropdown(dropdownMenu.classList.contains('hidden'));
+      setDropdown(dropdownMenu.classList.contains('hidden'), false);
     });
 
     document.addEventListener('click', function (e) {
-      if (!dropdownWrapper.contains(e.target)) setDropdown(false);
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') setDropdown(false);
+      if (!dropdownWrapper.contains(e.target) && !dropdownMenu.classList.contains('hidden')) {
+        setDropdown(false, false);
+      }
     });
   }
 
   if (mobileBtn && mobileMenu) {
     mobileBtn.addEventListener('click', function () {
-      var isHidden = mobileMenu.classList.toggle('hidden');
-      mobileBtn.setAttribute('aria-expanded', String(!isHidden));
+      setMobileMenu(mobileMenu.classList.contains('hidden'), false);
     });
 
     document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
       link.addEventListener('click', function () {
-        mobileMenu.classList.add('hidden');
-        mobileBtn.setAttribute('aria-expanded', 'false');
+        setMobileMenu(false, false);
       });
     });
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (dropdownMenu && !dropdownMenu.classList.contains('hidden')) {
+      var insideDropdown = dropdownWrapper && dropdownWrapper.contains(document.activeElement);
+      setDropdown(false, insideDropdown);
+    }
+    if (mobileMenu && !mobileMenu.classList.contains('hidden')) {
+      var insideMobile = mobileMenu.contains(document.activeElement);
+      setMobileMenu(false, insideMobile);
+    }
+  });
 
   // Print Resume Button (CSP-safe replacement for inline onclick)
   var printBtn = document.getElementById('print-resume-btn');
@@ -101,7 +128,7 @@
     });
   }
 
-  // Obfuscated Email Reveal Controls
+  // Obfuscated Email Reveal Controls (with keyboard focus restoration)
   document.querySelectorAll('[data-reveal-email]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var email = getEmail();
@@ -126,12 +153,13 @@
         wrap.appendChild(link);
         wrap.appendChild(copyBtn);
         btn.replaceWith(wrap);
+        link.focus();
       } else {
         var span = document.createElement('span');
         span.className = 'inline-flex items-center gap-2';
         var a = document.createElement('a');
         a.href = getMailtoHref();
-        a.className = 'font-medium text-red-600 hover:underline';
+        a.className = 'font-medium text-red-700 hover:underline';
         a.textContent = email;
 
         var cBtn = document.createElement('button');
@@ -145,11 +173,12 @@
         span.appendChild(a);
         span.appendChild(cBtn);
         btn.replaceWith(span);
+        a.focus();
       }
     });
   });
 
-  // Obfuscated Phone Reveal Controls
+  // Obfuscated Phone Reveal Controls (with keyboard focus restoration)
   document.querySelectorAll('[data-reveal-phone]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var phone = getPhoneDisplay();
@@ -174,12 +203,13 @@
         wrap.appendChild(link);
         wrap.appendChild(copyBtn);
         btn.replaceWith(wrap);
+        link.focus();
       } else {
         var span = document.createElement('span');
         span.className = 'inline-flex items-center gap-2';
         var a = document.createElement('a');
         a.href = getPhoneHref();
-        a.className = 'font-medium text-red-600 hover:underline';
+        a.className = 'font-medium text-red-700 hover:underline';
         a.textContent = phone;
 
         var cBtn = document.createElement('button');
@@ -193,14 +223,16 @@
         span.appendChild(a);
         span.appendChild(cBtn);
         btn.replaceWith(span);
+        a.focus();
       }
     });
   });
 
-  // Safe Contact Form (honeypot anti-spam + rate cooldown + Formspree/Web3Forms ready + JS mailto fallback)
+  // Safe Contact Form (honeypot anti-spam + email validation + rate cooldown + Formspree/Web3Forms ready)
   var contactForm = document.getElementById('safe-contact-form');
   var statusBox = document.getElementById('contact-form-status');
   var lastSubmitTs = 0;
+  var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (contactForm && statusBox) {
     contactForm.addEventListener('submit', function (e) {
@@ -215,7 +247,6 @@
         return;
       }
 
-      // Simple client-side rate limit (10s cooldown)
       var now = Date.now();
       if (now - lastSubmitTs < 10000) {
         statusBox.className = 'mt-3 text-xs font-medium text-amber-200';
@@ -223,10 +254,15 @@
         return;
       }
 
-      var nameVal = (contactForm.querySelector('#cf-name').value || '').trim();
-      var emailVal = (contactForm.querySelector('#cf-email').value || '').trim();
-      var subjectVal = (contactForm.querySelector('#cf-subject').value || '').trim() || 'Operations Role Inquiry';
-      var messageVal = (contactForm.querySelector('#cf-message').value || '').trim();
+      var nameEl = contactForm.querySelector('#cf-name');
+      var emailEl = contactForm.querySelector('#cf-email');
+      var subjectEl = contactForm.querySelector('#cf-subject');
+      var messageEl = contactForm.querySelector('#cf-message');
+
+      var nameVal = nameEl ? nameEl.value.trim() : '';
+      var emailVal = emailEl ? emailEl.value.trim() : '';
+      var subjectVal = (subjectEl ? subjectEl.value.trim() : '') || 'Operations Role Inquiry';
+      var messageVal = messageEl ? messageEl.value.trim() : '';
 
       if (!nameVal || !emailVal || !messageVal) {
         statusBox.className = 'mt-3 text-xs font-medium text-amber-200';
@@ -234,11 +270,18 @@
         return;
       }
 
-      lastSubmitTs = now;
+      if (!emailPattern.test(emailVal)) {
+        statusBox.className = 'mt-3 text-xs font-medium text-amber-200';
+        statusBox.textContent = 'Please enter a valid email address (e.g. name@company.com).';
+        if (emailEl) emailEl.focus();
+        return;
+      }
+
       var endpoint = (contactForm.getAttribute('data-endpoint') || '').trim();
 
       // Optional Formspree / Web3Forms direct POST when configured
       if (endpoint) {
+        lastSubmitTs = now;
         statusBox.className = 'mt-3 text-xs font-medium text-red-100';
         statusBox.textContent = 'Sending message securely...';
 
@@ -259,6 +302,7 @@
             contactForm.reset();
           })
           .catch(function () {
+            lastSubmitTs = 0; // Allow immediate retry after transient failure
             statusBox.className = 'mt-3 text-xs font-medium text-amber-200';
             statusBox.textContent = 'Could not reach form server. Click "Reveal Email" to contact Bryan directly.';
           });
@@ -274,7 +318,15 @@
         '\nReply-To: ' +
         emailVal;
 
-      window.location.href = getMailtoHref('[Resume Inquiry] ' + subjectVal, fullBody);
+      var mailtoUrl = getMailtoHref('[Resume Inquiry] ' + subjectVal, fullBody);
+      if (mailtoUrl.length > 1900) {
+        statusBox.className = 'mt-3 text-xs font-medium text-amber-200';
+        statusBox.textContent = 'Your message is a bit long for automatic email drafting. Please shorten it slightly or click "Reveal Email" to send directly.';
+        return;
+      }
+
+      lastSubmitTs = now;
+      window.location.href = mailtoUrl;
       statusBox.className = 'mt-3 text-xs font-medium text-emerald-200';
       statusBox.textContent = 'Opening your email app with your drafted message. If nothing opened, click "Reveal Email" on the left to copy Bryan\'s address.';
     });
