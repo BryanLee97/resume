@@ -270,8 +270,8 @@
     addAgentBubble(
       '<p>You can open or download Bryan\'s original <strong>Operations Manager Resume (PDF)</strong> right here:</p>' +
       '<div class="flex flex-wrap gap-2 pt-1">' +
-        '<a href="Bryan_Lee_Operations_Resume.pdf" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors">View Resume PDF &nearr;</a>' +
-        '<a href="Bryan_Lee_Operations_Resume.pdf" download="Bryan_Lee_Operations_Resume.pdf" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition-colors">Download PDF</a>' +
+        '<a href="Bryan_Lee_Operations_Resume.pdf?v=2" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors">View Resume PDF &nearr;</a>' +
+        '<a href="Bryan_Lee_Operations_Resume.pdf?v=2" download="Bryan_Lee_Operations_Resume.pdf" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition-colors">Download PDF</a>' +
       '</div>'
     );
   }
