@@ -1,0 +1,3 @@
+# Prevent search engines and automated crawlers from indexing personal resume & credentials
+User-agent: *
+Disallow: /

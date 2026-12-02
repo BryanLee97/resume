@@ -1,0 +1,10 @@
+# Prevent accidental commits of backups, OS metadata, or temporary files
+Original_Unredacted_Backup/
+*unredacted*
+*Unredacted*
+*.bak
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
